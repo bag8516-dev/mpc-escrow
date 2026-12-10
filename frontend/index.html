@@ -874,7 +874,7 @@ let signGuideCallback = null;
 // ── 버전 자동 갱신 ─────────────────────────────────────────────────────────
 // Trust Wallet 브라우저가 며칠 전 탭·캐시를 재사용해 구버전이 계속 실행되는 문제 방지.
 // 서버의 version.json과 비교해서 다르면 자동 새로고침 (배포 시 두 값을 함께 올림)
-const APP_VERSION = '2026111001';
+const APP_VERSION = '2026121101';
 let _lastHiddenAt = 0;
 async function checkAppVersion() {
   try {
@@ -2515,6 +2515,7 @@ async function buyDepositFlow() {
 
 // ── 취소 플로우 ────────────────────────────────────────────────────────────
 async function cancelTradeFlow() {
+  if (!requireWallet()) return;   // 연결 전에 링크로 들어와 '거래 취소'를 누르면 escrowContract 가 null 이라 멈췄다 (2026-12-01 오류 신고 #200)
   const tradeId = currentTradeId;
   if (!tradeId) { showError('거래 링크가 올바르지 않습니다. 판매자에게 받은 링크로 다시 접속해주세요.'); return; }
 
