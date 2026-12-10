@@ -107,6 +107,15 @@ const num = v => Number(ethers.formatUnits(v, 18));
     else console.log(`도메인 만료: ${days}일 남음 (${exp.eventDate.slice(0, 10)})`);
   } catch (e) { console.log('⚠️ 도메인 만료 확인 실패:', e.message); warn = true; }
 
+  // ── ②-2c 옛 방식 Supabase 키 폐지 감시: esc-push-send 가 옛 service_role JWT(비밀값 ESC_DB_JWT)로 DB 를 읽는다 ──
+  // 새 방식 키(sb_secret)는 함수 안에서 "JWT issued at future" 로 거절돼 2026-12-11 에 옛 키로 돌렸다. Supabase 안내는 '2026년 말'과 '2027년 초'가 섞여 있어 이른 쪽을 기한으로 잡는다.
+  // 기한 14일 전부터 매일 폰으로 알린다. 새 방식 키로 바꾸고 나면 이 블록을 지운다 (대표 "없어지기 전에 꼭 말해줘야 해", 2026-12-11)
+  {
+    const days = Math.floor((Date.parse('2026-12-31T00:00:00+09:00') - Date.now()) / 86400000);
+    if (days <= 14) { console.log(`⚠️ Supabase 옛 방식 키 폐지 ${days}일 전 — esc-push-send 의 ESC_DB_JWT 를 새 방식 키로 바꿔야 알림·백업이 안 멈춤`); fail = true; }
+    else console.log(`옛 방식 키 폐지까지: ${days}일 (14일 전부터 매일 알림)`);
+  }
+
   // ── ②-3 알림 구독자 명단 백업: 서버 사고 시 복구용 (금고 폴더, 30일 보관) ──
   try {
     const r = await fetch('https://idqnxrwrnisxjbovvpli.supabase.co/functions/v1/esc-push-send', {
