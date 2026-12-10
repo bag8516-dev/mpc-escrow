@@ -332,7 +332,10 @@ const num = v => Number(ethers.formatUnits(v, 18));
         body: JSON.stringify({ dump: true, key: ADMIN_KEY }),
       });
       const OPERATOR = '0xf07ab48453b4f97cc15966a6f06f815399ea00c1';
-      const subs = (((await r.json()).subs) || []).filter(s => s.wallet === OPERATOR);
+      // 구독은 지갑 주인 확인 없이 등록되므로 미리 적어 둔 운영자 기기(구독 주소 해시)에만 보낸다 — notify-op.js 와 같은 규칙 (2026-12-11: 이 한 곳만 빠져 있었다)
+      const allow = fs.readFileSync('C:/ssabom/appdata/mpc-op-endpoints.txt', 'utf8').split(/\r?\n/).map(x => x.trim()).filter(x => /^[0-9a-f]{16}$/.test(x));
+      const hash = e => require('crypto').createHash('sha256').update(e).digest('hex').slice(0, 16);
+      const subs = (((await r.json()).subs) || []).filter(s => s.wallet === OPERATOR && allow.includes(hash(s.endpoint)));
       const body = issues.slice(0, 3).join('\n').slice(0, 170);
       let sent = 0;
       for (const s of subs) {
