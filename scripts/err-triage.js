@@ -76,7 +76,10 @@ async function main() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dump: true, key: ADMIN_KEY }),
     });
-    const subs = (((await dr.json()).subs) || []).filter(s => s.wallet === OPERATOR);
+    // 운영자 지갑 주소로 구독한 기기 중 미리 등록한 기기에만 보낸다 (notify-op.js·daily-audit 과 같은 규칙, 2026-12-11)
+    const allow = fs.readFileSync('C:/ssabom/appdata/mpc-op-endpoints.txt', 'utf8').split(/\r?\n/).map(x => x.trim()).filter(x => /^[0-9a-f]{16}$/.test(x));
+    const hash = e => require('crypto').createHash('sha256').update(e).digest('hex').slice(0, 16);
+    const subs = (((await dr.json()).subs) || []).filter(s => s.wallet === OPERATOR && allow.includes(hash(s.endpoint)));
     const body = news.slice(0, 2).map(n => `v${n.ver} ${String(n.msg).slice(0, 70)}`).join('\n').slice(0, 170);
     let sent = 0;
     for (const s of subs) {
