@@ -203,7 +203,7 @@ a { color:var(--gold); text-decoration:none; }
 .guide-num { width:28px; height:28px; border-radius:50%; background:var(--gold); color:#0A0F1E; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; flex-shrink:0; }
 .guide-text { font-size:13px; color:var(--text2); line-height:1.5; }
 
-/* 메일 문의 플로팅 버튼 */
+/* 카카오 문의 플로팅 버튼 */
 .kakao-btn { position:fixed; top:14px; right:12px; background:#FEE500; color:#3C1E1E; border-radius:50px; padding:6px 12px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:5px; box-shadow:0 2px 12px rgba(0,0,0,.3); z-index:300; border:none; }
 .kakao-icon { width:22px; height:22px; }
 
@@ -588,13 +588,13 @@ function installApp() {
   <div class="tab-item" onclick="showTab('history')" id="tab-history">
     <span class="tab-icon">📋</span><span>내역</span>
   </div>
-  <div class="tab-item" onclick="openSupport()" id="tab-cs">
+  <div class="tab-item" onclick="openKakao()" id="tab-cs">
     <span class="tab-icon">💬</span><span>문의</span>
   </div>
 </div>
 
-<!-- 메일 문의: 하단 탭의 [문의]로 이동 (2026-10). 플로팅 버튼은 제거 — openSupport()는 유지 -->
-<button class="kakao-btn" id="kakaoCsBtn" style="display:none !important" onclick="openSupport()" hidden></button>
+<!-- 카카오 문의: 하단 탭의 [문의]로 이동 (2026-10). 플로팅 버튼은 제거 — openKakao()는 유지 -->
+<button class="kakao-btn" id="kakaoCsBtn" style="display:none !important" onclick="openKakao()" hidden></button>
 
 <!-- ═══════════════════════════════════════════════════════════════
      모달: 확인 팝업
@@ -618,10 +618,10 @@ function installApp() {
     <div class="modal-title" id="modalErrorTitle">⚠️ 오류 발생</div>
     <div id="modalErrorBody" style="color:var(--text2);font-size:14px;line-height:1.6"></div>
     <div id="errDiagArea" style="display:none;margin-top:12px">
-      <div style="font-size:12px;color:var(--text3);line-height:1.6">문제가 해결되지 않으면 아래 <strong style="color:var(--gold)">오류 정보</strong>를 메일 문의로 보내주세요. [복사] 버튼이 안 눌리면 <strong>이 화면을 캡처</strong>해서 보내주셔도 됩니다.</div>
+      <div style="font-size:12px;color:var(--text3);line-height:1.6">문제가 해결되지 않으면 아래 <strong style="color:var(--gold)">오류 정보</strong>를 카카오 문의로 보내주세요. [복사] 버튼이 안 눌리면 <strong>이 화면을 캡처</strong>해서 보내주셔도 됩니다.</div>
       <div style="display:flex;gap:8px;margin-top:8px">
         <button class="btn btn-sm btn-outline" style="flex:1" id="btnCopyErr" onclick="copyErrInfo()">오류 정보 복사</button>
-        <button class="btn btn-sm btn-outline" style="flex:1" onclick="openSupport()">✉️ 메일 문의</button>
+        <button class="btn btn-sm btn-outline" style="flex:1" onclick="openKakao()">💬 카카오 문의</button>
       </div>
     </div>
     <div class="modal-actions">
@@ -767,7 +767,7 @@ const CONFIG = {
   // EXPLORER:   'https://mumbai.polygonscan.com',
 
   WC_PROJECT_ID: '3bb27596d90984a0f485530e30b44cba',
-  CS_EMAIL: 'bag8516@gmail.com',
+  KAKAO_CHANNEL: 'http://pf.kakao.com/_HCKbX',
   OFFICIAL_URL:  'mpcescrow.com/mpc-escrow', // 고정값 — 접속 주소를 그대로 보여주면 복제(피싱) 사이트에서 가짜 주소가 '공식'으로 표시되는 허점이 있음 (2026-10 수정)
   MIN_POL_GAS:   0.3,    // 최소 POL 잔액 (가스비). 2026-10-23: 수수료 급등일(기본 180 gwei)에 예치 한 번이 0.1 POL 를 넘어 0.01 → 0.3 (대표 결정)
   MIN_MPC:       100,
@@ -850,7 +850,7 @@ window.addEventListener('unhandledrejection', (e) => {
     resetReadProvider();
   }
   console.error('[unhandledrejection]', err);
-  showToast('⚠️ 예상치 못한 오류가 발생했습니다. 메일 문의를 이용해주세요.');
+  showToast('⚠️ 예상치 못한 오류가 발생했습니다. 카카오 문의를 이용해주세요.');
 });
 
 window.addEventListener('error', (e) => {
@@ -874,7 +874,7 @@ let signGuideCallback = null;
 // ── 버전 자동 갱신 ─────────────────────────────────────────────────────────
 // Trust Wallet 브라우저가 며칠 전 탭·캐시를 재사용해 구버전이 계속 실행되는 문제 방지.
 // 서버의 version.json과 비교해서 다르면 자동 새로고침 (배포 시 두 값을 함께 올림)
-const APP_VERSION = '2026121901';
+const APP_VERSION = '2026121902';
 let _lastHiddenAt = 0;
 async function checkAppVersion() {
   try {
@@ -2524,7 +2524,7 @@ async function cancelTradeFlow() {
 
   try {
     await callCancel(tradeId);
-    showToast('✅ 거래가 취소됐습니다. MPC가 10분 내로 지갑에 들어옵니다. 미입금 시 메일 문의 주세요.');
+    showToast('✅ 거래가 취소됐습니다. MPC가 10분 내로 지갑에 들어옵니다. 미입금 시 카카오 문의 주세요.');
     loadUserTrades();
   } catch (err) {
     showError(parseError(err));
@@ -3241,7 +3241,7 @@ async function cancelTradeById(tradeId) {
     showToast('⏳ 처리 중입니다. 잠시 후 Trust Wallet 서명 창이 표시됩니다...', 6000);
     await callCancel(tradeId);
     updateLocalTradeStatus(tradeId, 'CANCELLED');
-    showToast('✅ 거래가 취소됐습니다. MPC가 10분 내로 지갑에 들어옵니다. 미입금 시 메일 문의 주세요.');
+    showToast('✅ 거래가 취소됐습니다. MPC가 10분 내로 지갑에 들어옵니다. 미입금 시 카카오 문의 주세요.');
     loadUserTrades();
   } catch(err) { showError(parseError(err)); }
   finally { _returning.delete(tradeId); }
@@ -3260,7 +3260,7 @@ async function expireTradeById(tradeId, skipConfirm) {
     if (!skipConfirm) showToast('⏳ 처리 중입니다. 잠시 후 Trust Wallet 서명 창이 표시됩니다...', 6000);
     await callExpire(tradeId);
     updateLocalTradeStatus(tradeId, 'EXPIRED');
-    showToast('✅ 만료 처리됐습니다. MPC가 10분 내로 지갑에 들어옵니다. 미입금 시 메일 문의 주세요.');
+    showToast('✅ 만료 처리됐습니다. MPC가 10분 내로 지갑에 들어옵니다. 미입금 시 카카오 문의 주세요.');
     loadUserTrades();
     return true;
   } catch(err) { showError(parseError(err)); return false; }
@@ -3713,7 +3713,7 @@ function copyErrInfo() {
   const ta = document.getElementById('errReportText');
   const done = () => {
     const btn = document.getElementById('btnCopyErr');
-    btn.textContent = '✅ 복사됨! 메일 문의에 붙여넣어 주세요';
+    btn.textContent = '✅ 복사됨! 카카오 문의에 붙여넣어 주세요';
     setTimeout(() => { btn.textContent = '오류 정보 복사'; }, 3000);
     showToast('✅ 복사됐습니다. 안 됐다면 아래 상자를 길게 눌러 [모두 선택]→[복사] 해주세요', 5000);
   };
@@ -3835,9 +3835,8 @@ function copyShareUrl() {
   });
 }
 
-function openSupport() {
-  showToast('✉️ 문의 메일: ' + CONFIG.CS_EMAIL, 5000);
-  location.href = 'mailto:' + CONFIG.CS_EMAIL;
+function openKakao() {
+  window.open(CONFIG.KAKAO_CHANNEL, '_blank');
 }
 
 function parseError(err) {
@@ -3877,7 +3876,7 @@ function parseError(err) {
   // Trust Wallet 앱 자체 내부 오류 (안드로이드 Java 예외 등) — 지갑 앱 업데이트 필요
   if (/Java exception|onRequest|method invocation/i.test(msg)) {
     window._lastErrDiag.title = '지갑 앱 자체 오류';
-    return '❌ Trust Wallet 앱 자체 오류입니다. (저희 서비스 문제가 아닙니다)<br><br>1. Play 스토어(앱스토어)에서 <strong>Trust Wallet을 최신 버전으로 업데이트</strong><br>2. 휴대폰을 재시작<br>3. 다시 접속해서 시도<br><br>그래도 반복되면 메일 문의를 이용해주세요.';
+    return '❌ Trust Wallet 앱 자체 오류입니다. (저희 서비스 문제가 아닙니다)<br><br>1. Play 스토어(앱스토어)에서 <strong>Trust Wallet을 최신 버전으로 업데이트</strong><br>2. 휴대폰을 재시작<br>3. 다시 접속해서 시도<br><br>그래도 반복되면 카카오 문의를 이용해주세요.';
   }
   // 지갑 앱 노드 오류 (401/403/429 등) — 원문 노출 대신 행동 안내 + 예비 연결 방식 제공
   if (/RPC HTTP|401|403|429|rate limit|too many request/i.test(msg)) {
@@ -3897,7 +3896,7 @@ function parseError(err) {
   }
   if (/wallet timeout/i.test(msg)) {
     window._lastErrDiag.title = '지갑에서 서명 거절/시간 초과';
-    return '❌ Trust Wallet이 서명 창을 띄우지 못했습니다.<br><br>1. Trust Wallet 앱을 완전히 종료 후 다시 실행<br>2. 다시 시도<br>3. 그래도 안 되면(최신 갤럭시에서 잦음): Trust Wallet을 종료한 채 <strong>홈 화면의 에스크로 앱(또는 삼성인터넷)</strong>으로 접속해 <strong>[예비 연결 방식]</strong>으로 다시 시도하세요<br><br>반복되면 아래 [오류 정보 복사]로 메일 문의해주세요.';
+    return '❌ Trust Wallet이 서명 창을 띄우지 못했습니다.<br><br>1. Trust Wallet 앱을 완전히 종료 후 다시 실행<br>2. 다시 시도<br>3. 그래도 안 되면(최신 갤럭시에서 잦음): Trust Wallet을 종료한 채 <strong>홈 화면의 에스크로 앱(또는 삼성인터넷)</strong>으로 접속해 <strong>[예비 연결 방식]</strong>으로 다시 시도하세요<br><br>반복되면 아래 [오류 정보 복사]로 카카오 문의해주세요.';
   }
   // 네트워크가 폴리곤이 아님 (ensurePolygonNetwork 실패 — 안내문이 이미 한국어로 작성돼 있음)
   if (msg.includes('폴리곤(Polygon)으로 확인하지 못했습니다')) {
@@ -3942,11 +3941,11 @@ function parseError(err) {
     'Rate must be':            ['입력값 오류', '❌ 환율이 올바르지 않습니다. 환율을 다시 입력해주세요.'],
     'MPC transfer failed':     ['MPC 전송 실패', '❌ MPC 전송에 실패했습니다. MPC 잔액과 Approve를 확인해주세요.'],
     'USDT transfer failed':    ['USDT 전송 실패', '❌ USDT 전송에 실패했습니다. USDT 잔액과 Approve를 확인해주세요.'],
-    'MPC payout failed':       ['처리 오류 — 문의 필요', '❌ MPC 지급 중 오류가 발생했습니다. 메일 문의를 이용해주세요.'],
-    'USDT payout failed':      ['처리 오류 — 문의 필요', '❌ USDT 지급 중 오류가 발생했습니다. 메일 문의를 이용해주세요.'],
-    'MPC amount mismatch':     ['처리 오류 — 문의 필요', '❌ MPC 수량 불일치 오류입니다. 메일 문의를 이용해주세요.'],
-    'USDT amount mismatch':    ['처리 오류 — 문의 필요', '❌ USDT 수량 불일치 오류입니다. 메일 문의를 이용해주세요.'],
-    'Invalid reveal':          ['처리 오류 — 문의 필요', '❌ 거래 검증 실패입니다. 메일 문의를 이용해주세요.'],
+    'MPC payout failed':       ['처리 오류 — 문의 필요', '❌ MPC 지급 중 오류가 발생했습니다. 카카오 문의를 이용해주세요.'],
+    'USDT payout failed':      ['처리 오류 — 문의 필요', '❌ USDT 지급 중 오류가 발생했습니다. 카카오 문의를 이용해주세요.'],
+    'MPC amount mismatch':     ['처리 오류 — 문의 필요', '❌ MPC 수량 불일치 오류입니다. 카카오 문의를 이용해주세요.'],
+    'USDT amount mismatch':    ['처리 오류 — 문의 필요', '❌ USDT 수량 불일치 오류입니다. 카카오 문의를 이용해주세요.'],
+    'Invalid reveal':          ['처리 오류 — 문의 필요', '❌ 거래 검증 실패입니다. 카카오 문의를 이용해주세요.'],
     'Commit already used':     ['이미 사용된 거래 코드', '❌ 이미 사용된 거래 코드입니다. 새로 거래를 생성해주세요.'],
     'Reentrant call':          ['중복 요청', '❌ 중복 요청이 감지됐습니다. 잠시 후 다시 시도해주세요.'],
     'Seller only':             ['판매자 전용 기능', '❌ 판매자만 이 작업을 할 수 있습니다.'],
@@ -3960,7 +3959,7 @@ function parseError(err) {
   }
   // 오류 원문은 바깥(지갑·RPC)에서 온 글이라 HTML 로 해석되지 않게 바꿔 넣는다 (2026-11-10 점검)
   const safe = String(msg).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  return `❌ 오류: ${safe}<br><br>문제가 반복되면 메일 문의를 이용해주세요.`;
+  return `❌ 오류: ${safe}<br><br>문제가 반복되면 카카오 문의를 이용해주세요.`;
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
