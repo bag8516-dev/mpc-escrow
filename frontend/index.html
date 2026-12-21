@@ -874,7 +874,7 @@ let signGuideCallback = null;
 // ── 버전 자동 갱신 ─────────────────────────────────────────────────────────
 // Trust Wallet 브라우저가 며칠 전 탭·캐시를 재사용해 구버전이 계속 실행되는 문제 방지.
 // 서버의 version.json과 비교해서 다르면 자동 새로고침 (배포 시 두 값을 함께 올림)
-const APP_VERSION = '2026121902';
+const APP_VERSION = '2026122201';
 let _lastHiddenAt = 0;
 async function checkAppVersion() {
   try {
@@ -1176,7 +1176,7 @@ async function connectWallet() {
     showToast('보안을 위해 모바일에서만 이용 가능합니다');
   } catch (err) {
     resetButton(btn, '🔗 지갑 연결하기');
-    showError(parseError(err)); // 원문 노출 금지 — 반드시 번역된 안내만 표시
+    showError(parseError(err, '지갑 연결')); // 원문 노출 금지 — 반드시 번역된 안내만 표시
   }
 }
 
@@ -1296,7 +1296,7 @@ async function connectViaWalletConnect(btn) {
   } catch (err) {
     resetButton(btn, '🔗 지갑 연결하기');
     const msg = String(err?.message || err);
-    if (!/rejected|declined|cancelled|reset/i.test(msg)) showError(parseError(err));
+    if (!/rejected|declined|cancelled|reset/i.test(msg)) showError(parseError(err, '예비 연결'));
   }
 }
 
@@ -2057,7 +2057,7 @@ async function resumeReveal(d) {
     loadUserTrades();
   } catch (err) {
     resetButton(btn, '거래 생성하기');
-    showError(parseError(err)); // 실패해도 임시저장은 유지 → 다음에 다시 이어하기 제안
+    showError(parseError(err, '판매 이어하기')); // 실패해도 임시저장은 유지 → 다음에 다시 이어하기 제안
   }
 }
 
@@ -2154,7 +2154,7 @@ async function _createTradeFlowInner() {
       return;
     }
   } catch (err) {
-    showError(parseError(err));
+    showError(parseError(err, '판매 등록'));
     return;
   }
 
@@ -2258,7 +2258,7 @@ async function _createTradeFlowInner() {
 
   } catch (err) {
     resetButton(btn, '거래 생성하기');
-    showError(parseError(err));
+    showError(parseError(err, '판매 등록'));
   }
 }
 
@@ -2357,7 +2357,7 @@ async function showBuyerPage(tradeId) {
     startTimer(remaining);
 
   } catch (err) {
-    showError(parseError(err));
+    showError(parseError(err, '구매 화면'));
   }
 }
 
@@ -2508,7 +2508,7 @@ async function buyDepositFlow() {
 
   } catch (err) {
     resetButton(btn, 'USDT 예치하고 구매하기');
-    showError(parseError(err));
+    showError(parseError(err, '구매'));
   }
 }
 
@@ -2527,7 +2527,7 @@ async function cancelTradeFlow() {
     showToast('✅ 거래가 취소됐습니다. MPC가 10분 내로 지갑에 들어옵니다. 미입금 시 카카오 문의 주세요.');
     loadUserTrades();
   } catch (err) {
-    showError(parseError(err));
+    showError(parseError(err, '거래 취소'));
   }
 }
 
@@ -3211,7 +3211,7 @@ async function editPriceById(tradeId) {
     showTab('sell');
     calcSell();
     loadUserTrades();
-  } catch(err) { showError(parseError(err)); }
+  } catch(err) { showError(parseError(err, '가격 수정')); }
 }
 
 // 반환·취소 중복 방지 (2026-10-24: 같은 글의 반환이 몇 초 간격으로 두 번 나가, 첫 번째로 이미 돌려받았는데 두 번째가 '실패'로 찍혀 회원이 못 받은 줄 앎)
@@ -3243,7 +3243,7 @@ async function cancelTradeById(tradeId) {
     updateLocalTradeStatus(tradeId, 'CANCELLED');
     showToast('✅ 거래가 취소됐습니다. MPC가 10분 내로 지갑에 들어옵니다. 미입금 시 카카오 문의 주세요.');
     loadUserTrades();
-  } catch(err) { showError(parseError(err)); }
+  } catch(err) { showError(parseError(err, '거래 취소')); }
   finally { _returning.delete(tradeId); }
 }
 
@@ -3263,7 +3263,7 @@ async function expireTradeById(tradeId, skipConfirm) {
     showToast('✅ 만료 처리됐습니다. MPC가 10분 내로 지갑에 들어옵니다. 미입금 시 카카오 문의 주세요.');
     loadUserTrades();
     return true;
-  } catch(err) { showError(parseError(err)); return false; }
+  } catch(err) { showError(parseError(err, '만료 처리')); return false; }
   finally { _returning.delete(tradeId); }
 }
 
@@ -3407,6 +3407,9 @@ async function sendAndWait(contract, method, args, checkDone) {
   window._txBusy = true; // 서명 중 자동 새로고침 방지
   try {
     return await _sendAndWaitInner(contract, method, args, checkDone);
+  } catch (e) {
+    try { e.txStep = method; } catch {} // 오류 신고에 어느 단계였는지 남긴다 (2026-12-22)
+    throw e;
   } finally {
     window._txBusy = false;
   }
@@ -3668,7 +3671,7 @@ function showError(msg) {
           p_ver: typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?',
           p_wallet: walletAddress ? walletAddress.slice(0, 6) + '...' + walletAddress.slice(-4) : '미연결-' + deviceTag(),
           p_msg: String(d2.raw || '') + (d2.code ? ' (code ' + d2.code + ')' : ''),
-          p_env: (typeof window.ethereum !== 'undefined' ? 'TW내장' : '일반브라우저') + (window.__usingWC ? '+예비연결' : '') + (__liveRpc ? '|rpc:' + __liveRpc.split('/')[2] : '|rpc:미선택'),
+          p_env: (typeof window.ethereum !== 'undefined' ? 'TW내장' : '일반브라우저') + (window.__usingWC ? '+예비연결' : '') + (d2.act ? '|' + d2.act : '') + (__liveRpc ? '|rpc:' + __liveRpc.split('/')[2] : '|rpc:미선택'),
           p_ua: navigator.userAgent.slice(0, 280),
         }),
       }).catch(() => {});
@@ -3690,6 +3693,7 @@ function buildErrReport() {
     '거래ID: ' + (typeof currentTradeId !== 'undefined' && currentTradeId ? currentTradeId : '없음'),
     '접속환경: ' + (typeof window.ethereum !== 'undefined' ? 'Trust Wallet 내장 브라우저' : '일반 브라우저(홈화면 앱/삼성인터넷 등)') + (window.__usingWC ? ' + 예비 연결 사용 중' : ''),
     '기기: ' + navigator.userAgent,
+    '하던 일: ' + (d.act || '알 수 없음'),
     '오류 원문: ' + (d.raw || '없음') + (d.code ? ' (code ' + d.code + ')' : ''),
   ].join('\n');
 }
@@ -3839,11 +3843,11 @@ function openKakao() {
   window.open(CONFIG.KAKAO_CHANNEL, '_blank');
 }
 
-function parseError(err) {
+function parseError(err, act) {
   const msg = err?.message || String(err);
   const code = err?.code || '';
   // 오류 정보 복사용 원본 기록 (개인정보 없음 — 오류 원문·코드만)
-  window._lastErrDiag = { raw: String(msg).slice(0, 500), code, at: Date.now() };
+  window._lastErrDiag = { raw: String(msg).slice(0, 500), code, at: Date.now(), act: [act, err?.txStep].filter(Boolean).join(':') };
 
   // 자가 치유 (2026-10-12): 예비 연결이 폰에 저장해 둔 옛 연결(폐기된 조회망 포함)을 재사용하다
   // "invalid project id"가 나면, 저장된 연결을 지우고 새로 연결하게 한다. 1회만 자동 실행.
@@ -3956,6 +3960,13 @@ function parseError(err) {
       window._lastErrDiag.title = val[0];
       return val[1];
     }
+  }
+  // 지갑 앱이 이유 없이 내는 일반 오류 -32603 (2026-12-21 신고 #283·#286). 컨트랙트 거절 사유가 담긴 -32603 은 위 표에서 먼저 걸린다
+  if (/internal (json-rpc )?error/i.test(msg)) {
+    window._lastErrDiag.title = '지갑 앱이 요청을 처리하지 못함';
+    return '❌ 지갑 앱이 요청을 처리하지 못했습니다.<br><br>' +
+      (err?.txStep ? '먼저 <strong>내역 탭</strong>에서 이미 처리됐는지 확인해 주세요. 처리되지 않았다면 아래 순서로 해 주세요.<br><br>' : '') +
+      '1. Trust Wallet 앱을 완전히 종료 후 다시 실행<br>2. 다시 시도<br>3. 계속되면 지갑 연결을 끊고 다시 연결<br><br>그래도 반복되면 카카오 문의를 이용해주세요.';
   }
   // 오류 원문은 바깥(지갑·RPC)에서 온 글이라 HTML 로 해석되지 않게 바꿔 넣는다 (2026-11-10 점검)
   const safe = String(msg).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
