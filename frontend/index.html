@@ -874,7 +874,7 @@ let signGuideCallback = null;
 // ── 버전 자동 갱신 ─────────────────────────────────────────────────────────
 // Trust Wallet 브라우저가 며칠 전 탭·캐시를 재사용해 구버전이 계속 실행되는 문제 방지.
 // 서버의 version.json과 비교해서 다르면 자동 새로고침 (배포 시 두 값을 함께 올림)
-const APP_VERSION = '2026122302';
+const APP_VERSION = '2026122303';
 let _lastHiddenAt = 0;
 async function checkAppVersion() {
   try {
@@ -1999,7 +1999,8 @@ async function maybeOfferResume() {
   // 예약(commit)까지 된 경우: 체인에서 아직 예약 상태인지 확인
   if (d.step === 'committed') {
     const t = await fetchTrade(d.tradeId);
-    if (!t || Number(t.status) !== 1) { clearRegDraft(); return; } // 이미 완료됐거나 무효
+    if (!t) return; // 조회 실패면 임시저장을 지우지 않는다 → 다음 접속 때 다시 제안
+    if (Number(t.status) !== 1) { clearRegDraft(); return; } // 이미 완료됐거나 무효
   }
 
   const ok = await showConfirm(
@@ -3438,6 +3439,13 @@ function withTimeout(promise, ms, label) {
   ]);
 }
 
+// 체인에서 실패한 이유를 같은 호출로 다시 물어 안내 문구에 쓴다 (읽기만, 서명 없음)
+async function onchainFailure(method, args) {
+  let reason = '';
+  try { await (await readEscrow()).callStatic[method](...args, { from: walletAddress }); } catch (x) { reason = x?.reason || ''; }
+  return Object.assign(new Error(reason || 'reverted on chain'), { onchainFail: true });
+}
+
 async function _sendAndWaitInner(contract, method, args, checkDone) {
   let lastErr;
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -3454,7 +3462,10 @@ async function _sendAndWaitInner(contract, method, args, checkDone) {
         waitMs,
         '지갑 앱이 응답하지 않았습니다 (wallet timeout)'
       );
-      return await waitForReceipt(tx);
+      const receipt = await waitForReceipt(tx);
+      // 공용 조회망은 체인에서 실패한 거래(status 0)도 오류 없이 돌려준다 → 그대로 두면 '구매 완료'로 잘못 보인다 (2026-12-23 점검)
+      if (receipt?.status === 0) throw await onchainFailure(method, args);
+      return receipt;
     } catch (e) {
       lastErr = e;
       if (isUserReject(e)) throw e; // 사용자가 직접 거부한 경우만 즉시 중단
@@ -3473,6 +3484,7 @@ async function _sendAndWaitInner(contract, method, args, checkDone) {
       } else {
         await sleep(1500);
       }
+      if (e?.onchainFail || e?.receipt?.status === 0) throw e; // 체인이 거절한 거래는 다시 보내지 않는다 (수수료만 또 나감)
     }
   }
   // 마지막 시도 실패 후에도 한 번 더 결과 확인
@@ -3948,6 +3960,7 @@ function parseError(err, act) {
     'network':                 ['인터넷 연결 오류', '❌ 네트워크 오류입니다. 인터넷 연결을 확인하고 다시 시도해주세요.'],
     'timeout':                 ['응답 시간 초과', '❌ 응답 시간이 초과됐습니다. 잠시 후 다시 시도해주세요.'],
     'fetch':                   ['서버 연결 실패', '❌ 서버 연결에 실패했습니다. 인터넷 연결을 확인해주세요.'],
+    'reverted on chain':       ['체인에서 거래 실패', '❌ 블록체인에서 거래가 실패했습니다. 코인은 이동하지 않았고 네트워크 수수료만 나갔습니다.<br><br>내역 탭에서 상태를 확인한 뒤 다시 시도해주세요.'],
     // ── 컨트랙트 revert (영어 원문 그대로 매핑) ──
     'Trade expired':           ['거래 시간 만료', '❌ 거래 시간이 만료됐습니다 (24시간 초과).\n판매자에게 새 링크를 요청하세요.'],
     'Trade not pending':       ['이미 처리된 거래', '❌ 이미 처리된 거래입니다.'],
