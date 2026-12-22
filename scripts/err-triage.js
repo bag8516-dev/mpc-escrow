@@ -73,8 +73,10 @@ async function main() {
     }
     // 새 패턴: 정규화 서명으로 중복 묶기
     const sig = today + '|' + String(row.msg || '').toLowerCase().replace(/0x[0-9a-f]+/g, '0x…').replace(/\d+/g, 'N').slice(0, 80);
-    st.seen[sig] = (st.seen[sig] || 0) + 1;
     console.log(`[새 패턴] #${row.id} v${row.ver} ${row.env} | ${String(row.msg).slice(0, 90)}`);
+    // 앱 형식이 아닌 글은 문구를 바꿔 가며 넣을 수 있으니 문구별이 아니라 하루 1번으로 묶는다
+    if (!APP_FORMAT(row)) { const fk = today + '|fake'; st.seen[fk] = (st.seen[fk] || 0) + 1; if (st.seen[fk] <= 1) news.push(row); continue; }
+    st.seen[sig] = (st.seen[sig] || 0) + 1;
     if (st.seen[sig] <= 2) news.push(row); // 같은 패턴 알림은 2회까지만 (알림 폭주 방지)
   }
 
