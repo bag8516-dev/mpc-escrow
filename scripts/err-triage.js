@@ -27,12 +27,11 @@ const KNOWN = [
 const APP_FORMAT = row => /^\d{10}$/.test(String(row.ver)) && /^(TW내장|일반브라우저)/.test(String(row.env)) && /\|rpc:/.test(String(row.env));
 const FUNDS_WORDS = /출금|인출|withdraw|멀티시그|multisig|제안|proposal|서명|승인|confirm|upgrade|업그레이드|owner/i;
 const mask = s => String(s).replace(/0x[0-9a-fA-F]{4,}/g, '0x…');
-function pushLine(row, chainNote) {
-  if (row.ver === '-') return String(row.msg).slice(0, 80);   // 우리가 만든 폭증 알림
-  if (!APP_FORMAT(row)) return `#${row.id} 가짜 의심(앱 형식 아님) — 글은 PC 에서만 확인${chainNote ? ' · ' + chainNote : ''}`;
-  return `#${row.id} v${row.ver} ${mask(row.msg).slice(0, 60)}${chainNote ? ' · ' + chainNote : ''}`;
+function pushLine(row) {
+  if (row.ver === '-') return String(row.msg).slice(0, 80);   // 우리가 만든 알림(폭증·체인 제안)
+  return `#${row.id} v${row.ver} ${mask(row.msg).slice(0, 60)}`;
 }
-// 신고 글이 돈·서명 이야기를 하면 글을 믿지 말고 체인에서 대기 중인 멀티시그 제안을 직접 센다
+// 진짜 출금 제안은 신고 글이 아니라 체인에서만 센다 — 신고 글로는 돈 알람이 울리지 않는다
 async function pendingProposals() {
   const { ethers } = require('ethers');
   const p = new ethers.JsonRpcProvider('https://1rpc.io/matic', 137, { staticNetwork: true });
@@ -55,12 +54,17 @@ async function main() {
   if (!r.ok) throw new Error('목록 조회 실패 HTTP ' + r.status);
   const rows = await r.json();
   fs.writeFileSync(HEARTBEAT, String(Date.now())); // 새 신고가 없어도 정상 실행 흔적을 남긴다 (멈춤 감시용)
-  if (!rows.length) { console.log('새 신고 없음 (마지막 id ' + st.lastId + ')'); return; }
 
   const news = [];
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 새 패턴 알림 횟수는 하루 단위로 센다 (고쳐진 뒤 다시 터진 것을 영원히 조용히 넘기지 않게)
   for (const k of Object.keys(st.seen)) if (!k.startsWith(today + '|')) delete st.seen[k];
   const knownCount = {};
+  // 체인에 서명 대기 제안이 있으면 신고와 관계없이 알린다 (하루 1번)
+  try {
+    const n = await pendingProposals();
+    if (n && !st.seen[today + '|proposal|' + n]) { st.seen[today + '|proposal|' + n] = 1; news.push({ ver: '-', env: '-', msg: `⚠️ 멀티시그에 처리 안 된 제안 ${n}건 — 직접 올린 게 아니면 서명하지 말 것` }); }
+    console.log('체인 대기 제안 ' + n + '건');
+  } catch (e) { console.log('체인 제안 확인 실패: ' + (e.shortMessage || e.message)); }
   for (const row of rows) {
     st.lastId = Math.max(st.lastId, row.id);
     const hit = KNOWN.find(k => k.sig.test(row.msg || ''));
@@ -75,7 +79,8 @@ async function main() {
     const sig = today + '|' + String(row.msg || '').toLowerCase().replace(/0x[0-9a-f]+/g, '0x…').replace(/\d+/g, 'N').slice(0, 80);
     console.log(`[새 패턴] #${row.id} v${row.ver} ${row.env} | ${String(row.msg).slice(0, 90)}`);
     // 앱 형식이 아닌 글은 문구를 바꿔 가며 넣을 수 있으니 문구별이 아니라 하루 1번으로 묶는다
-    if (!APP_FORMAT(row)) { const fk = today + '|fake'; st.seen[fk] = (st.seen[fk] || 0) + 1; if (st.seen[fk] <= 1) news.push(row); continue; }
+    if (!APP_FORMAT(row)) { console.log(`[가짜 의심] #${row.id} 앱 형식 아님 — 알림 안 함`); continue; }
+    if (FUNDS_WORDS.test(String(row.msg))) { console.log(`[돈·서명 문구] #${row.id} 신고 글로는 알리지 않음 (체인 제안은 따로 확인)`); continue; }
     st.seen[sig] = (st.seen[sig] || 0) + 1;
     if (st.seen[sig] <= 2) news.push(row); // 같은 패턴 알림은 2회까지만 (알림 폭주 방지)
   }
@@ -103,18 +108,13 @@ async function main() {
     const allow = fs.readFileSync('C:/ssabom/appdata/mpc-op-endpoints.txt', 'utf8').split(/\r?\n/).map(x => x.trim()).filter(x => /^[0-9a-f]{16}$/.test(x));
     const hash = e => require('crypto').createHash('sha256').update(e).digest('hex').slice(0, 16);
     const subs = (((await dr.json()).subs) || []).filter(s => s.wallet === OPERATOR && allow.includes(hash(s.endpoint)));
-    let chainNote = '';
-    if (news.some(n => n.ver !== '-' && FUNDS_WORDS.test(String(n.msg)))) {
-      try { const k = await pendingProposals(); chainNote = k ? `⚠️ 체인에 대기 제안 ${k}건 — 바로 확인` : '체인 확인: 대기 제안 0건, 자금 이상 없음'; }
-      catch (e) { chainNote = '체인 확인 실패 — 서명하지 말고 확인'; }
-    }
-    const body = news.slice(0, 2).map(n => pushLine(n, FUNDS_WORDS.test(String(n.msg)) ? chainNote : '')).join('\n').slice(0, 170);
+    const body = news.slice(0, 2).map(pushLine).join('\n').slice(0, 170);
     let sent = 0;
     for (const s of subs) {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ title: `회원 오류 신고 ${news.length}건 (누구나 보낼 수 있는 글)`, body }),
+          JSON.stringify({ title: news.some(n => n.ver !== '-') ? `회원 오류 신고 ${news.length}건 (누구나 보낼 수 있는 글)` : 'MPC 에스크로 점검', body }),
         );
         sent++;
       } catch (e) { console.error('알림 개별 실패:', e.statusCode || e.message); }
