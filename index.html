@@ -817,7 +817,7 @@ async function getReadProvider() {
   for (let k = 0; k < n; k++) {
     const i = (_readProviderIdx + k) % n;
     try {
-      const p = new ethers.providers.JsonRpcProvider(CONFIG.RPC_FALLBACKS[i]);
+      const p = new ethers.providers.JsonRpcProvider({ url: CONFIG.RPC_FALLBACKS[i], timeout: 12000 }); // 기본값 2분이면 응답 없는 조회망 하나에 화면이 몇 분씩 멈춘다
       await p.getBlockNumber(); // 연결 확인
       _readProvider = p;
       _readProviderIdx = i;
@@ -874,7 +874,7 @@ let signGuideCallback = null;
 // ── 버전 자동 갱신 ─────────────────────────────────────────────────────────
 // Trust Wallet 브라우저가 며칠 전 탭·캐시를 재사용해 구버전이 계속 실행되는 문제 방지.
 // 서버의 version.json과 비교해서 다르면 자동 새로고침 (배포 시 두 값을 함께 올림)
-const APP_VERSION = '2026122301';
+const APP_VERSION = '2026122302';
 let _lastHiddenAt = 0;
 async function checkAppVersion() {
   try {
@@ -2154,9 +2154,12 @@ async function _createTradeFlowInner() {
   if (!riskOk) return;
 
   // 2. POL·MPC 잔액 확인 (미리 시작한 병렬 조회 결과 사용)
+  // 조회하는 동안 버튼에 진행 표시를 한다 — 예전엔 평소 모습 그대로라 '안 눌린다'고 보였다 (2026-12-23 회원 문의)
   let preAllowance = null;
+  const btn = document.getElementById('btnCreateTrade');
+  setButtonLoading(btn, '지갑 잔액 확인 중...');
   try {
-    const [hasGas, mpcBalance, allowanceRes] = await preload;
+    const [hasGas, mpcBalance, allowanceRes] = await withTimeout(preload, 30000, 'balance timeout');
     preAllowance = allowanceRes;
     if (!hasGas) { document.getElementById('modalPolLow').classList.add('show'); return; }
 
@@ -2167,8 +2170,11 @@ async function _createTradeFlowInner() {
       return;
     }
   } catch (err) {
-    showError(parseError(err, '판매 등록'));
+    if (err?.message === 'balance timeout') showError('❌ 지갑 잔액을 확인하지 못했습니다.<br><br>인터넷 연결을 확인하고 [거래 생성하기]를 다시 눌러 주세요.<br>서명 전이라 수수료는 나가지 않았습니다.');
+    else showError(parseError(err, '판매 등록'));
     return;
+  } finally {
+    resetButton(btn, '거래 생성하기');
   }
 
   // 3. 지갑 주소 확인
@@ -2178,7 +2184,6 @@ async function _createTradeFlowInner() {
   // 이어하기용 임시저장 (서명 도중 중단되면 다음 접속 때 복구 제안)
   saveRegDraft({ wallet: walletAddress, mpcAmt, pricePerMpc, krwPerUsdt, step: 'started', savedAt: Date.now() });
 
-  const btn = document.getElementById('btnCreateTrade');
   setButtonLoading(btn, '처리 중...');
   showToast('⏳ 처리 중입니다. 폴리곤 네트워크가 느릴 수 있으니 앱을 끄지 말고 기다려주세요.', 7000);
 
