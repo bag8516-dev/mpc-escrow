@@ -32,14 +32,23 @@ function pushLine(row) {
   return `#${row.id} v${row.ver} ${mask(row.msg).slice(0, 60)}`;
 }
 // 진짜 출금 제안은 신고 글이 아니라 체인에서만 센다 — 신고 글로는 돈 알람이 울리지 않는다
-async function pendingProposals() {
+// 전체 제안 수도 같이 본다: 한 시간 안에 서명·실행까지 끝난 제안은 '대기'로는 안 잡힌다
+const RPCS = ['https://rpc-mainnet.matic.quiknode.pro', 'https://polygon.drpc.org', 'https://polygon-bor-rpc.publicnode.com', 'https://1rpc.io/matic'];
+async function proposals() {
   const { ethers } = require('ethers');
-  const p = new ethers.JsonRpcProvider('https://1rpc.io/matic', 137, { staticNetwork: true });
-  const m = new ethers.Contract('0x944936BF08e9aeB817Dad323Fd4888A9f1D80e87', ['function transactionCount() view returns(uint256)', 'function transactions(uint256) view returns(address,uint256,bytes,bool executed,uint256)'], p);
-  const n = Number(await m.transactionCount());
-  let pending = 0;
-  for (let i = 0; i < n; i++) if (!(await m.transactions(i)).executed) pending++;
-  return pending;
+  let last;
+  for (const url of RPCS) {
+    const req = new ethers.FetchRequest(url); req.timeout = 12000;
+    const p = new ethers.JsonRpcProvider(req, 137, { staticNetwork: true });
+    try {
+      const m = new ethers.Contract('0x944936BF08e9aeB817Dad323Fd4888A9f1D80e87', ['function transactionCount() view returns(uint256)', 'function transactions(uint256) view returns(address,uint256,bytes,bool executed,uint256)'], p);
+      const total = Number(await m.transactionCount());
+      let pending = 0;
+      for (let i = 0; i < total; i++) if (!(await m.transactions(i)).executed) pending++;
+      return { total, pending };
+    } catch (e) { last = e; } finally { p.destroy(); }
+  }
+  throw last;
 }
 
 async function main() {
@@ -59,12 +68,20 @@ async function main() {
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 새 패턴 알림 횟수는 하루 단위로 센다 (고쳐진 뒤 다시 터진 것을 영원히 조용히 넘기지 않게)
   for (const k of Object.keys(st.seen)) if (!k.startsWith(today + '|')) delete st.seen[k];
   const knownCount = {};
-  // 체인에 서명 대기 제안이 있으면 신고와 관계없이 알린다 (하루 1번)
+  // 새 제안이 올라왔거나 서명 대기 제안이 남아 있으면 신고와 관계없이 알린다 (2026-12-23 기준 전체 1건: 옛 업그레이드)
   try {
-    const n = await pendingProposals();
-    if (n && !st.seen[today + '|proposal|' + n]) { st.seen[today + '|proposal|' + n] = 1; news.push({ ver: '-', env: '-', msg: `⚠️ 멀티시그에 처리 안 된 제안 ${n}건 — 직접 올린 게 아니면 서명하지 말 것` }); }
-    console.log('체인 대기 제안 ' + n + '건');
-  } catch (e) { console.log('체인 제안 확인 실패: ' + (e.shortMessage || e.message)); }
+    const { total, pending } = await proposals();
+    const base = st.msTotal ?? 1;
+    if (total > base) news.push({ ver: '-', env: '-', msg: `🚨 멀티시그에 새 제안 ${total - base}건 (대기 ${pending}건). 직접 올린 게 아니면 서명 금지` });
+    else if (pending && !st.seen[today + '|proposal']) news.push({ ver: '-', env: '-', msg: `⚠️ 멀티시그에 서명 대기 제안 ${pending}건. 직접 올린 게 아니면 서명 금지` });
+    if (pending) st.seen[today + '|proposal'] = 1;
+    st.msTotal = Math.max(base, total); st.msFail = 0;
+    console.log(`체인 제안 전체 ${total}건, 대기 ${pending}건`);
+  } catch (e) {
+    st.msFail = (st.msFail || 0) + 1;
+    console.log(`체인 제안 확인 실패 (연속 ${st.msFail}회): ` + (e.shortMessage || e.message));
+    if (st.msFail === 6) news.push({ ver: '-', env: '-', msg: '멀티시그 제안 감시가 6시간째 조회에 실패하고 있습니다' });
+  }
   for (const row of rows) {
     st.lastId = Math.max(st.lastId, row.id);
     const hit = KNOWN.find(k => k.sig.test(row.msg || ''));
@@ -126,7 +143,7 @@ async function main() {
   console.log(`처리 완료: ${rows.length}건 (새 패턴 알림 대상 ${news.length}건)`);
 }
 
-module.exports = { pushLine, APP_FORMAT, FUNDS_WORDS, pendingProposals };
+module.exports = { pushLine, APP_FORMAT, FUNDS_WORDS, proposals };
 // 재시도는 스크립트 안에서 (새 명령을 만들면 허용 창이 떠서 무인 실행이 멈춘다)
 if (require.main === module) (async () => {
   for (let a = 1; a <= 2; a++) {
