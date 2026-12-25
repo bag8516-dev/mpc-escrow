@@ -1,4 +1,5 @@
-require("@nomicfoundation/hardhat-toolbox");
+require("@nomicfoundation/hardhat-ethers");
+require("@nomicfoundation/hardhat-verify");
 // 키는 금고 파일에서 먼저 읽고(C:\ssabom\appdata, 저장소 밖), 없으면 저장소 .env (값은 비워 둠)
 require("dotenv").config({ path: "C:/ssabom/appdata/mpc-escrow.env" });
 require("dotenv").config();
